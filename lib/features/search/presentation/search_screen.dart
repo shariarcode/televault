@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../files/providers/files_provider.dart';
+import '../../telegram_cloud/presentation/upload_caption_sheet.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 
 /// Selected category pill provider on the Search Screen (`All`, `Images`, `Videos`, `Audio`, `Docs`, `Apps`).
@@ -289,9 +290,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                             : AppTheme.telegramBlue,
                                       ),
                                       onPressed: () async {
+                                        final caption =
+                                            await showUploadCaptionSheet(
+                                          context,
+                                          files: [file],
+                                        );
+                                        if (caption == null) return;
                                         await ref
                                             .read(cloudSyncProvider.notifier)
-                                            .enqueueFiles([file]);
+                                            .enqueueFiles([file],
+                                                caption: caption);
                                         if (context.mounted) {
                                           ScaffoldMessenger.of(context)
                                               .showSnackBar(

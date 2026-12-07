@@ -50,6 +50,12 @@ dependencies:
   intl: ^0.19.0
   uuid: ^4.4.0
 
+  # Security & Power-Aware Sync:
+  # - local_auth: Native Biometric (Fingerprint / Face ID) & device authentication for App Lock
+  # - battery_plus: Battery level & charging state detection for power-aware Telegram sync rules
+  local_auth: ^2.3.0
+  battery_plus: ^6.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

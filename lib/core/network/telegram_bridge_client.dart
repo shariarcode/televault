@@ -45,7 +45,7 @@ class TelegramBridgeClient {
   Future<String> _resolveBaseUrl() async {
     final stored = await _secureStorage.getBridgeUrl();
     if (stored != null && stored.isNotEmpty) return stored;
-    return 'https://6356987952c58d.app.lhr.life';
+    return 'https://televault-8xpv.onrender.com';
   }
 
   /// Computes a SHA-256 hash of a file on disk, or falls back to a deterministic
@@ -95,6 +95,13 @@ class TelegramBridgeClient {
           )
           .timeout(const Duration(seconds: 15));
 
+      if (!response.body.trim().startsWith('{')) {
+        return BridgeAuthResult(
+          success: false,
+          errorMessage:
+              'Bridge server at $baseUrl is offline or expired (${response.statusCode}). Update Bridge URL in ⚙️ Settings.',
+        );
+      }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200) {
         return BridgeAuthResult(
@@ -257,6 +264,7 @@ class TelegramBridgeClient {
     required String folderName,
     required int sizeBytes,
     required String sha256Hash,
+    String? caption,
     required void Function(double progress) onProgress,
     required bool Function() isCancelledOrPaused,
   }) async {
@@ -303,6 +311,8 @@ class TelegramBridgeClient {
             'folderName': folderName,
             'sha256': sha256Hash,
             'targetChat': 'me',
+            if (caption != null && caption.trim().isNotEmpty)
+              'caption': caption.trim(),
             if (base64Payload != null) 'fileBase64': base64Payload,
           }),
         )

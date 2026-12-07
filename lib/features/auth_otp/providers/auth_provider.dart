@@ -35,7 +35,7 @@ class AuthState {
     this.phoneCodeHash,
     this.connectedPhone,
     this.connectedUsername,
-    this.bridgeUrl = 'https://6356987952c58d.app.lhr.life',
+    this.bridgeUrl = 'https://televault-8xpv.onrender.com',
     this.isDemoMode = false,
     this.isLoading = false,
     this.resendSecondsRemaining = 0,
@@ -141,7 +141,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Step 1: Request OTP code for the entered country code + phone number.
   Future<bool> sendOtpCode(String rawPhone) async {
-    final cleaned = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    var cleaned = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    // Strip leading '0' when combined with country code (e.g. +880 0130... -> +880130...)
+    if (cleaned.startsWith('0') && cleaned.length > 6) {
+      cleaned = cleaned.substring(1);
+    }
     if (cleaned.length < 6) {
       state = state.copyWith(
         errorMessage: 'Please enter a valid mobile number.',

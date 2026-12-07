@@ -23,7 +23,7 @@ class LocalDatabase {
       final fullPath = p.join(dbPath, 'televault_index.db');
       _db = await openDatabase(
         fullPath,
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE vault_files (
@@ -61,9 +61,17 @@ class LocalDatabase {
               progress REAL DEFAULT 0.0,
               telegram_message_id TEXT,
               error_message TEXT,
+              caption TEXT,
               updated_at INTEGER NOT NULL
             )
           ''');
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              'ALTER TABLE upload_queue ADD COLUMN caption TEXT',
+            );
+          }
         },
       );
       return _db;
@@ -256,6 +264,74 @@ class LocalDatabase {
         sha256Hash: 'recycle_hash_77889900aabbccddeeff00112233445566778899aabbccddeeff0011',
         isDeleted: true,
         deletedAt: DateTime(2026, 11, 26, 18, 00),
+      ),
+      // On-This-Day memory items (same month & day from previous years)
+      VaultFileItem(
+        id: 'file_memory_01',
+        name: 'SaintMartin_Island_Morning_2024.jpg',
+        path: '/storage/emulated/0/DCIM/Camera/SaintMartin_Island_Morning_2024.jpg',
+        folderName: 'DCIM',
+        sizeBytes: 7200000,
+        modifiedAt: DateTime(
+          DateTime.now().year - 2,
+          DateTime.now().month,
+          DateTime.now().day,
+          9,
+          30,
+        ),
+        category: FileCategory.images,
+        sha256Hash: 'memory_hash_2024_aabbccddeeff00112233445566778899aabbccddeeff',
+        peopleGroup: 'Family & Trips',
+      ),
+      VaultFileItem(
+        id: 'file_memory_02',
+        name: 'Winter_Rooftop_Gathering_2025.mp4',
+        path: '/storage/emulated/0/DCIM/Camera/Winter_Rooftop_Gathering_2025.mp4',
+        folderName: 'DCIM',
+        sizeBytes: 42500000,
+        modifiedAt: DateTime(
+          DateTime.now().year - 1,
+          DateTime.now().month,
+          DateTime.now().day,
+          19,
+          45,
+        ),
+        category: FileCategory.videos,
+        sha256Hash: 'memory_hash_2025_11223344556677889900aabbccddeeff001122334455',
+        peopleGroup: 'Friends',
+      ),
+      // Old Screenshots (>30 days) for Old Screenshots Review
+      VaultFileItem(
+        id: 'file_screenshot_old_01',
+        name: 'Screenshot_20261001_Flight_Receipt.png',
+        path: '/storage/emulated/0/Pictures/Screenshots/Screenshot_20261001_Flight_Receipt.png',
+        folderName: 'Pictures',
+        sizeBytes: 1850000,
+        modifiedAt: DateTime.now().subtract(const Duration(days: 65)),
+        category: FileCategory.images,
+        sha256Hash: 'ss_hash_01_aabbccddeeff00112233445566778899aabbccddeeff00112233',
+      ),
+      VaultFileItem(
+        id: 'file_screenshot_old_02',
+        name: 'Screenshot_20261018_App_Settings.png',
+        path: '/storage/emulated/0/Pictures/Screenshots/Screenshot_20261018_App_Settings.png',
+        folderName: 'Pictures',
+        sizeBytes: 1240000,
+        modifiedAt: DateTime.now().subtract(const Duration(days: 48)),
+        category: FileCategory.images,
+        sha256Hash: 'ss_hash_02_11223344556677889900aabbccddeeff00112233445566778899',
+      ),
+      // WhatsApp Media item for Social/Chat Folder Quick View
+      VaultFileItem(
+        id: 'file_wa_01',
+        name: 'IMG-20261128-WA0014.jpg',
+        path: '/storage/emulated/0/WhatsApp/Media/WhatsApp Images/IMG-20261128-WA0014.jpg',
+        folderName: 'WhatsApp Images',
+        sizeBytes: 2450000,
+        modifiedAt: DateTime.now().subtract(const Duration(days: 9)),
+        category: FileCategory.images,
+        sha256Hash: 'wa_hash_01_aabbccddeeff00112233445566778899aabbccddeeff00112233',
+        peopleGroup: 'WhatsApp Media',
       ),
     ];
 

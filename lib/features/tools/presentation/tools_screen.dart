@@ -5,7 +5,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/vault_cards.dart';
+import '../../app_lock/presentation/app_lock_screen.dart';
+import '../../app_lock/providers/app_lock_provider.dart';
 import '../../files/providers/files_provider.dart';
+import '../../smart/presentation/smart_cleaner_sheets.dart';
+import '../../smart/providers/smart_features_provider.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 
 /// Tools Screen (Tab 4) — Matches the layout & rhythm of reference screenshot #2:
@@ -27,6 +31,8 @@ class ToolsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filesState = ref.watch(filesProvider);
+    final oldScreenshots = ref.watch(oldScreenshotsProvider);
+    final lockState = ref.watch(appLockProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundCanvas,
@@ -101,6 +107,46 @@ class ToolsScreen extends ConsumerWidget {
                   trailing: _CountBadge(count: filesState.deletedFiles.length),
                   onTap: () => _showRecycleBinSheet(context, ref),
                 ),
+                VaultMenuTile(
+                  icon: Icons.screenshot_rounded,
+                  title: 'Old screenshots',
+                  subtitle: 'Review & clean screenshots',
+                  trailing: _CountBadge(count: oldScreenshots.length),
+                  onTap: () => showOldScreenshotsSheet(context, ref),
+                ),
+                VaultMenuTile(
+                  icon: Icons.folder_off_outlined,
+                  title: 'Empty folders',
+                  subtitle: 'Scan & remove empty directories safely',
+                  onTap: () => showEmptyFoldersSheet(context, ref),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Privacy & Security Section
+            const Padding(
+              padding: EdgeInsets.only(left: 4),
+              child: Text(
+                'Privacy & Security',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            GroupedSectionCard(
+              children: [
+                VaultMenuTile(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'App Lock (PIN & Biometrics)',
+                  subtitle: lockState.isEnabled
+                      ? 'Enabled • Protects files & Telegram Cloud'
+                      : 'Off • Tap to set a 4-digit PIN',
+                  onTap: () => showAppLockSettingsSheet(context, ref),
+                ),
               ],
             ),
             const SizedBox(height: 24),
@@ -120,6 +166,12 @@ class ToolsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             GroupedSectionCard(
               children: [
+                VaultMenuTile(
+                  icon: Icons.forum_outlined,
+                  title: 'Social & chat media',
+                  subtitle: 'WhatsApp, Telegram & Downloads quick view',
+                  onTap: () => showSocialMediaQuickViewSheet(context, ref),
+                ),
                 VaultMenuTile(
                   icon: Icons.download_rounded,
                   title: 'Downloads',

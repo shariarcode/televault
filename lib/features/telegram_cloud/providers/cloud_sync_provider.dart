@@ -1,3 +1,4 @@
+import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -12,6 +13,9 @@ class CloudSyncState {
   final bool autoBackupEnabled;
   final bool wifiOnly;
   final bool skipDuplicates;
+  final bool pauseBelowBattery;
+  final int minBatteryPercent;
+  final bool syncOnlyWhileCharging;
   final List<String> selectedAlbums;
   final List<UploadQueueItem> queue;
   final bool isUploading;
@@ -22,6 +26,9 @@ class CloudSyncState {
     this.autoBackupEnabled = false,
     this.wifiOnly = true,
     this.skipDuplicates = true,
+    this.pauseBelowBattery = true,
+    this.minBatteryPercent = 20,
+    this.syncOnlyWhileCharging = false,
     this.selectedAlbums = const ['DCIM', 'Pictures', 'Documents'],
     this.queue = const [],
     this.isUploading = false,
@@ -57,6 +64,9 @@ class CloudSyncState {
     bool? autoBackupEnabled,
     bool? wifiOnly,
     bool? skipDuplicates,
+    bool? pauseBelowBattery,
+    int? minBatteryPercent,
+    bool? syncOnlyWhileCharging,
     List<String>? selectedAlbums,
     List<UploadQueueItem>? queue,
     bool? isUploading,
@@ -67,6 +77,10 @@ class CloudSyncState {
       autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
       wifiOnly: wifiOnly ?? this.wifiOnly,
       skipDuplicates: skipDuplicates ?? this.skipDuplicates,
+      pauseBelowBattery: pauseBelowBattery ?? this.pauseBelowBattery,
+      minBatteryPercent: minBatteryPercent ?? this.minBatteryPercent,
+      syncOnlyWhileCharging:
+          syncOnlyWhileCharging ?? this.syncOnlyWhileCharging,
       selectedAlbums: selectedAlbums ?? this.selectedAlbums,
       queue: queue ?? this.queue,
       isUploading: isUploading ?? this.isUploading,
@@ -96,11 +110,15 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
 
   Future<void> _initialize() async {
     final settings = await _storage.loadAutoBackupSettings();
+    final powerRules = await _storage.loadSyncPowerRules();
     final savedQueue = await LocalDatabase.instance.getUploadQueue();
     state = state.copyWith(
       autoBackupEnabled: settings['autoBackup'] as bool,
       wifiOnly: settings['wifiOnly'] as bool,
       skipDuplicates: settings['skipDuplicates'] as bool,
+      pauseBelowBattery: powerRules['pauseBelowBattery'] as bool,
+      minBatteryPercent: powerRules['minBatteryPercent'] as int,
+      syncOnlyWhileCharging: powerRules['syncOnlyWhileCharging'] as bool,
       selectedAlbums: settings['selectedAlbums'] as List<String>,
       queue: savedQueue,
     );
@@ -113,6 +131,26 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
       skipDuplicates: state.skipDuplicates,
       selectedAlbums: state.selectedAlbums,
     );
+    await _storage.saveSyncPowerRules(
+      pauseBelowBattery: state.pauseBelowBattery,
+      minBatteryPercent: state.minBatteryPercent,
+      syncOnlyWhileCharging: state.syncOnlyWhileCharging,
+    );
+  }
+
+  Future<void> togglePauseBelowBattery(bool value) async {
+    state = state.copyWith(pauseBelowBattery: value);
+    await _persistSettings();
+  }
+
+  Future<void> setMinBatteryPercent(int percent) async {
+    state = state.copyWith(minBatteryPercent: percent);
+    await _persistSettings();
+  }
+
+  Future<void> toggleSyncOnlyWhileCharging(bool value) async {
+    state = state.copyWith(syncOnlyWhileCharging: value);
+    await _persistSettings();
   }
 
   Future<void> toggleAutoBackup(bool value) async {
@@ -144,8 +182,9 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
     await _persistSettings();
   }
 
-  /// Enqueues a list of files for upload to Telegram Cloud with SHA-256 duplicate prevention.
-  Future<int> enqueueFiles(List<VaultFileItem> files) async {
+  /// Enqueues a list of files for upload to Telegram Cloud with SHA-256 duplicate prevention
+  /// and an optional quick caption/note.
+  Future<int> enqueueFiles(List<VaultFileItem> files, {String? caption}) async {
     int addedCount = 0;
 
     for (final file in files) {
@@ -195,6 +234,9 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
         sha256Hash: hash,
         status: UploadTaskStatus.pending,
         progress: 0.0,
+        caption: (caption != null && caption.trim().isNotEmpty)
+            ? caption.trim()
+            : null,
         updatedAt: DateTime.now(),
       );
       await LocalDatabase.instance.upsertQueueItem(task);
@@ -247,6 +289,29 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
     }
   }
 
+  /// Checks battery level and charging status for foreground/manual/on-resume sync rules.
+  Future<String?> _checkPowerRulesViolation() async {
+    if (!state.pauseBelowBattery && !state.syncOnlyWhileCharging) return null;
+    try {
+      final battery = Battery();
+      if (state.syncOnlyWhileCharging) {
+        final bState = await battery.batteryState;
+        if (bState != BatteryState.charging && bState != BatteryState.full) {
+          return 'Paused: Waiting for charger ("Sync only while charging" enabled).';
+        }
+      }
+      if (state.pauseBelowBattery) {
+        final level = await battery.batteryLevel;
+        if (level < state.minBatteryPercent) {
+          return 'Paused: Battery at $level% (below ${state.minBatteryPercent}% threshold).';
+        }
+      }
+    } catch (_) {
+      // Allow sync on platforms/simulators where battery info is unavailable
+    }
+    return null;
+  }
+
   Future<void> _processQueueLoop() async {
     if (_processingLoop || state.isQueuePaused) return;
     _processingLoop = true;
@@ -269,6 +334,15 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
           break;
         }
 
+        final powerViolation = await _checkPowerRulesViolation();
+        if (powerViolation != null) {
+          state = state.copyWith(
+            isQueuePaused: true,
+            lastSyncMessage: powerViolation,
+          );
+          break;
+        }
+
         final currentTask = pendingList.last; // FIFO order
         await _updateTaskInState(
           currentTask.copyWith(
@@ -285,6 +359,7 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
             folderName: currentTask.folderName,
             sizeBytes: currentTask.sizeBytes,
             sha256Hash: currentTask.sha256Hash,
+            caption: currentTask.caption,
             isCancelledOrPaused: () => state.isQueuePaused,
             onProgress: (p) {
               _updateTaskInState(

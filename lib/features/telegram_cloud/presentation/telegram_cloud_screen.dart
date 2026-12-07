@@ -552,6 +552,58 @@ class _ConnectedCloudHub extends ConsumerWidget {
                 activeColor: AppTheme.obsidianPill,
                 onChanged: notifier.toggleSkipDuplicates,
               ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text(
+                  'Pause sync below battery threshold',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  'Pause foreground/manual sync below ${syncState.minBatteryPercent}% battery',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                value: syncState.pauseBelowBattery,
+                activeColor: AppTheme.obsidianPill,
+                onChanged: notifier.togglePauseBelowBattery,
+              ),
+              if (syncState.pauseBelowBattery)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Row(
+                    children: [15, 20, 30, 50].map((pct) {
+                      final selected = syncState.minBatteryPercent == pct;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text('$pct%'),
+                          selected: selected,
+                          selectedColor: AppTheme.obsidianPill,
+                          labelStyle: TextStyle(
+                            color:
+                                selected ? Colors.white : AppTheme.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          onSelected: (_) => notifier.setMinBatteryPercent(pct),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text(
+                  'Sync only while charging',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Applies to foreground, manual & on-resume syncs',
+                  style: TextStyle(fontSize: 12),
+                ),
+                value: syncState.syncOnlyWhileCharging,
+                activeColor: AppTheme.obsidianPill,
+                onChanged: notifier.toggleSyncOnlyWhileCharging,
+              ),
             ],
           ),
         ),
@@ -675,6 +727,20 @@ class _ConnectedCloudHub extends ConsumerWidget {
                                 color: AppTheme.textMuted,
                               ),
                             ),
+                            if (item.caption != null && item.caption!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Text(
+                                  '📝 ${item.caption}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.telegramBlue,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

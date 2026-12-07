@@ -10,6 +10,7 @@ import '../../auth_otp/presentation/telegram_auth_sheet.dart';
 import '../../auth_otp/providers/auth_provider.dart';
 import '../../files/providers/files_provider.dart';
 import '../../search/presentation/search_screen.dart';
+import '../../smart/presentation/on_this_day_card.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 
 /// Home Screen (Tab 0) — Matches the layout & visual rhythm of reference screenshot #1
@@ -173,6 +174,9 @@ class HomeScreen extends ConsumerWidget {
                 );
               },
             ),
+
+            // On This Day Memory Card (appears automatically when past-year memories match today)
+            const OnThisDayCard(),
             const SizedBox(height: 24),
 
             // Library Section

@@ -93,5 +93,65 @@ class SecureStorageService {
           : albumsRaw.split(','),
     };
   }
+
+  /// Persists Battery & Charging auto-sync rules.
+  Future<void> saveSyncPowerRules({
+    required bool pauseBelowBattery,
+    required int minBatteryPercent,
+    required bool syncOnlyWhileCharging,
+  }) async {
+    await _storage.write(
+        key: AppConstants.keyPauseBelowBattery,
+        value: pauseBelowBattery.toString());
+    await _storage.write(
+        key: AppConstants.keyMinBatteryPercent,
+        value: minBatteryPercent.toString());
+    await _storage.write(
+        key: AppConstants.keySyncOnlyCharging,
+        value: syncOnlyWhileCharging.toString());
+  }
+
+  Future<Map<String, dynamic>> loadSyncPowerRules() async {
+    final pauseBelow =
+        await _storage.read(key: AppConstants.keyPauseBelowBattery);
+    final minPercentRaw =
+        await _storage.read(key: AppConstants.keyMinBatteryPercent);
+    final onlyCharging =
+        await _storage.read(key: AppConstants.keySyncOnlyCharging);
+
+    return {
+      'pauseBelowBattery': pauseBelow == null ? true : pauseBelow == 'true',
+      'minBatteryPercent': int.tryParse(minPercentRaw ?? '') ?? 20,
+      'syncOnlyWhileCharging': onlyCharging == 'true',
+    };
+  }
+
+  /// Persists App Lock settings (PIN hash is stored as SHA-256, never plaintext).
+  Future<void> saveAppLockConfig({
+    required bool enabled,
+    required bool biometricEnabled,
+    String? pinHash,
+  }) async {
+    await _storage.write(
+        key: AppConstants.keyAppLockEnabled, value: enabled.toString());
+    await _storage.write(
+        key: AppConstants.keyBiometricEnabled,
+        value: biometricEnabled.toString());
+    if (pinHash != null) {
+      await _storage.write(key: AppConstants.keyAppLockPinHash, value: pinHash);
+    }
+  }
+
+  Future<Map<String, dynamic>> loadAppLockConfig() async {
+    final enabled = await _storage.read(key: AppConstants.keyAppLockEnabled);
+    final bio = await _storage.read(key: AppConstants.keyBiometricEnabled);
+    final pinHash = await _storage.read(key: AppConstants.keyAppLockPinHash);
+
+    return {
+      'enabled': enabled == 'true',
+      'biometricEnabled': bio == null ? true : bio == 'true',
+      'pinHash': pinHash,
+    };
+  }
 }
 

@@ -5,6 +5,7 @@ import '../../../core/models/vault_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../telegram_cloud/presentation/upload_caption_sheet.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 import '../providers/files_provider.dart';
 
@@ -111,9 +112,14 @@ class FilesScreen extends ConsumerWidget {
                             .where((f) =>
                                 filesState.selectedFileIds.contains(f.id))
                             .toList();
+                        final caption = await showUploadCaptionSheet(
+                          context,
+                          files: selectedFiles,
+                        );
+                        if (caption == null) return;
                         final count = await ref
                             .read(cloudSyncProvider.notifier)
-                            .enqueueFiles(selectedFiles);
+                            .enqueueFiles(selectedFiles, caption: caption);
                         notifier.clearSelection();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -504,9 +510,14 @@ class FilesScreen extends ConsumerWidget {
             trailing: PopupMenuButton<String>(
               onSelected: (action) async {
                 if (action == 'upload') {
+                  final caption = await showUploadCaptionSheet(
+                    context,
+                    files: [file],
+                  );
+                  if (caption == null) return;
                   await ref
                       .read(cloudSyncProvider.notifier)
-                      .enqueueFiles([file]);
+                      .enqueueFiles([file], caption: caption);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(

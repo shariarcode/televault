@@ -241,6 +241,7 @@ class UploadQueueItem {
   final double progress;
   final String? telegramMessageId;
   final String? errorMessage;
+  final String? caption;
   final DateTime updatedAt;
 
   const UploadQueueItem({
@@ -255,6 +256,7 @@ class UploadQueueItem {
     this.progress = 0.0,
     this.telegramMessageId,
     this.errorMessage,
+    this.caption,
     required this.updatedAt,
   });
 
@@ -263,6 +265,7 @@ class UploadQueueItem {
     double? progress,
     String? telegramMessageId,
     String? errorMessage,
+    String? caption,
     DateTime? updatedAt,
   }) {
     return UploadQueueItem(
@@ -277,6 +280,7 @@ class UploadQueueItem {
       progress: progress ?? this.progress,
       telegramMessageId: telegramMessageId ?? this.telegramMessageId,
       errorMessage: errorMessage ?? this.errorMessage,
+      caption: caption ?? this.caption,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -294,6 +298,7 @@ class UploadQueueItem {
       'progress': progress,
       'telegram_message_id': telegramMessageId,
       'error_message': errorMessage,
+      'caption': caption,
       'updated_at': updatedAt.millisecondsSinceEpoch,
     };
   }
@@ -316,11 +321,25 @@ class UploadQueueItem {
       progress: (map['progress'] as num?)?.toDouble() ?? 0.0,
       telegramMessageId: map['telegram_message_id'] as String?,
       errorMessage: map['error_message'] as String?,
+      caption: map['caption'] as String?,
       updatedAt: DateTime.fromMillisecondsSinceEpoch(
         (map['updated_at'] as num).toInt(),
       ),
     );
   }
+}
+
+/// Represents an empty directory discovered by the Empty Folder Scanner.
+class EmptyFolderInfo {
+  final String name;
+  final String path;
+  final DateTime lastModified;
+
+  const EmptyFolderInfo({
+    required this.name,
+    required this.path,
+    required this.lastModified,
+  });
 }
 
 /// Group of duplicate files sharing an identical SHA-256 hash or size+name signature.

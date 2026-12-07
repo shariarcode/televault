@@ -26,6 +26,8 @@ gi<?xml version="1.0" encoding="UTF-8"?>
 	<string>TeleVault needs access to your Photo Library to organize photos, detect duplicates, and back up selected albums to your Telegram Cloud.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>TeleVault needs permission to save restored or extracted files to your library.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>TeleVault uses Face ID to unlock your protected files and Telegram Cloud.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

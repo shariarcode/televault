@@ -19,6 +19,23 @@ class AppConstants {
   static const String keyWifiOnlyEnabled = 'televault_wifi_only_enabled';
   static const String keySkipDuplicatesEnabled = 'televault_skip_duplicates_enabled';
   static const String keySelectedAlbums = 'televault_selected_albums';
+  static const String keyPauseBelowBattery = 'televault_pause_below_battery';
+  static const String keyMinBatteryPercent = 'televault_min_battery_percent';
+  static const String keySyncOnlyCharging = 'televault_sync_only_charging';
+  static const String keyAppLockEnabled = 'televault_app_lock_enabled';
+  static const String keyAppLockPinHash = 'televault_app_lock_pin_hash';
+  static const String keyBiometricEnabled = 'televault_biometric_enabled';
+  static const String keyScreenshotThresholdDays = 'televault_screenshot_days';
+
+  // Critical system folders that must never be deleted by Empty Folder Cleaner
+  static const Set<String> criticalSystemFolders = {
+    'Android',
+    'Fonts',
+    'MIUI',
+    'Notifications',
+    'data',
+    'obb',
+  };
 
   // Default Internal Storage Folders (matching reference Android file hierarchy + WhatsApp Images)
   static const List<String> defaultInternalFolders = [

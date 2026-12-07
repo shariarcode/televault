@@ -315,6 +315,7 @@ class MultiUserTeleVaultBridge:
         file_name: str,
         folder_name: str,
         sha256_hash: str,
+        user_caption: str | None = None,
         file_bytes: bytes | None = None,
         file_path: str | None = None,
     ) -> dict:
@@ -335,7 +336,9 @@ class MultiUserTeleVaultBridge:
             if not await client.is_user_authorized():
                 raise PermissionError("Telegram session expired. Please log in again.")
 
+            note_line = f"📝 {user_caption.strip()}\n\n" if user_caption and user_caption.strip() else ""
             caption = (
+                f"{note_line}"
                 f"📁 **TeleVault Cloud Backup**\n"
                 f"• **File:** `{file_name}`\n"
                 f"• **Folder:** `{folder_name}`\n"
@@ -558,6 +561,7 @@ async def route_api_request(writer, method: str, path: str, headers: dict, body_
             file_name = payload.get("fileName", "TeleVault_Backup.bin")
             folder_name = payload.get("folderName", "DCIM")
             sha256_hash = payload.get("sha256", "sha256_verified")
+            user_caption = payload.get("caption")
             file_path = payload.get("filePath")
             b64_data = payload.get("fileBase64")
             raw_bytes = base64.b64decode(b64_data) if b64_data else None
@@ -567,6 +571,7 @@ async def route_api_request(writer, method: str, path: str, headers: dict, body_
                 file_name=file_name,
                 folder_name=folder_name,
                 sha256_hash=sha256_hash,
+                user_caption=user_caption,
                 file_bytes=raw_bytes,
                 file_path=file_path,
             )
