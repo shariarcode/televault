@@ -26,6 +26,7 @@ class AppConstants {
   static const String keyAppLockPinHash = 'televault_app_lock_pin_hash';
   static const String keyBiometricEnabled = 'televault_biometric_enabled';
   static const String keyScreenshotThresholdDays = 'televault_screenshot_days';
+  static const String keyTargetChat = 'televault_target_chat';
 
   // Critical system folders that must never be deleted by Empty Folder Cleaner
   static const Set<String> criticalSystemFolders = {

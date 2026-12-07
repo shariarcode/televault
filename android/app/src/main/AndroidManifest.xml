@@ -7,6 +7,9 @@
     <!-- Biometric / Fingerprint authentication for App Lock -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Camera permission for Document Scanner (PDF) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <!-- Android 13+ (API 33+) Granular Media Permissions -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />

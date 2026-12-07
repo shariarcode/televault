@@ -99,15 +99,19 @@ void showOldScreenshotsSheet(BuildContext context, WidgetRef ref) {
                               icon: const Icon(Icons.cloud_upload_outlined,
                                   color: AppTheme.telegramBlue),
                               onPressed: () async {
-                                final caption = await showUploadCaptionSheet(
+                                final result = await showUploadCaptionSheet(
                                   context,
                                   files: [ss],
                                   suggestedTag: '#screenshot',
                                 );
-                                if (caption == null) return;
+                                if (result == null) return;
                                 await ref
                                     .read(cloudSyncProvider.notifier)
-                                    .enqueueFiles([ss], caption: caption);
+                                    .enqueueFiles(
+                                      [ss],
+                                      caption: result.caption,
+                                      vaultPassphrase: result.vaultPassphrase,
+                                    );
                               },
                             ),
                             IconButton(
@@ -379,16 +383,21 @@ void showSocialMediaQuickViewSheet(BuildContext context, WidgetRef ref) {
                                   icon: const Icon(Icons.cloud_upload_outlined,
                                       color: AppTheme.telegramBlue),
                                   onPressed: () async {
-                                    final caption =
-                                        await showUploadCaptionSheet(
+                                    final result = await showUploadCaptionSheet(
                                       context,
                                       files: [item],
-                                      suggestedTag: '#${item.folderName.replaceAll(' ', '')}',
+                                      suggestedTag:
+                                          '#${item.folderName.replaceAll(' ', '')}',
                                     );
-                                    if (caption == null) return;
+                                    if (result == null) return;
                                     await ref
                                         .read(cloudSyncProvider.notifier)
-                                        .enqueueFiles([item], caption: caption);
+                                        .enqueueFiles(
+                                          [item],
+                                          caption: result.caption,
+                                          vaultPassphrase:
+                                              result.vaultPassphrase,
+                                        );
                                   },
                                 ),
                                 IconButton(

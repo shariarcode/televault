@@ -153,5 +153,15 @@ class SecureStorageService {
       'pinHash': pinHash,
     };
   }
+
+  /// Persists the user's preferred Telegram backup destination (`me` for Saved Messages
+  /// or a custom private channel username / numeric chat ID).
+  Future<void> setTargetChat(String targetChat) =>
+      _storage.write(key: AppConstants.keyTargetChat, value: targetChat.trim());
+
+  Future<String> getTargetChat() async {
+    final val = await _storage.read(key: AppConstants.keyTargetChat);
+    return (val == null || val.trim().isEmpty) ? 'me' : val.trim();
+  }
 }
 

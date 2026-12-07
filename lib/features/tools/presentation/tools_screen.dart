@@ -8,8 +8,10 @@ import '../../../shared/widgets/vault_cards.dart';
 import '../../app_lock/presentation/app_lock_screen.dart';
 import '../../app_lock/providers/app_lock_provider.dart';
 import '../../files/providers/files_provider.dart';
+import '../../smart/presentation/document_scanner_sheet.dart';
 import '../../smart/presentation/smart_cleaner_sheets.dart';
 import '../../smart/providers/smart_features_provider.dart';
+import '../../telegram_cloud/presentation/cloud_restore_sheet.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 
 /// Tools Screen (Tab 4) — Matches the layout & rhythm of reference screenshot #2:
@@ -120,6 +122,17 @@ class ToolsScreen extends ConsumerWidget {
                   subtitle: 'Scan & remove empty directories safely',
                   onTap: () => showEmptyFoldersSheet(context, ref),
                 ),
+                VaultMenuTile(
+                  icon: Icons.cleaning_services_rounded,
+                  title: 'Free up space',
+                  subtitle: 'Remove local copies already backed up to Telegram',
+                  trailing: _CountBadge(
+                    count: filesState.allFiles
+                        .where((f) => !f.isDeleted && f.isBackedUp)
+                        .length,
+                  ),
+                  onTap: () => _showFreeUpSpaceSheet(context, ref),
+                ),
               ],
             ),
             const SizedBox(height: 24),
@@ -166,6 +179,18 @@ class ToolsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             GroupedSectionCard(
               children: [
+                VaultMenuTile(
+                  icon: Icons.document_scanner_outlined,
+                  title: 'Document scanner (PDF)',
+                  subtitle: 'Scan pages with camera -> PDF -> Telegram',
+                  onTap: () => showDocumentScannerSheet(context, ref),
+                ),
+                VaultMenuTile(
+                  icon: Icons.cloud_download_outlined,
+                  title: 'Cloud restore',
+                  subtitle: 'Download backed-up files from Telegram',
+                  onTap: () => showCloudRestoreSheet(context, ref),
+                ),
                 VaultMenuTile(
                   icon: Icons.forum_outlined,
                   title: 'Social & chat media',
@@ -959,6 +984,130 @@ class ToolsScreen extends ConsumerWidget {
               ),
             ],
           ),
+        );
+      },
+    );
+  }
+
+  // 9. Free Up Space Sheet (remove local copies of files already backed up to Telegram)
+  void _showFreeUpSpaceSheet(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.backgroundCanvas,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) {
+        return Consumer(
+          builder: (ctx, ref, _) {
+            final backedUp = ref
+                .watch(filesProvider)
+                .allFiles
+                .where((f) => !f.isDeleted && f.isBackedUp)
+                .toList();
+            final totalBytes =
+                backedUp.fold<int>(0, (sum, f) => sum + f.sizeBytes);
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Free up space',
+                              style: TextStyle(
+                                  fontSize: 20, fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              backedUp.isEmpty
+                                  ? 'No backed-up local files to clean'
+                                  : 'Reclaim ${FormatUtils.formatBytes(totalBytes)} (${backedUp.length} files safe in Telegram)',
+                              style: const TextStyle(
+                                  fontSize: 12.5, color: AppTheme.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (backedUp.isNotEmpty)
+                        ElevatedButton(
+                          onPressed: () async {
+                            for (final f in backedUp) {
+                              await ref
+                                  .read(filesProvider.notifier)
+                                  .moveToRecycleBin(f.id);
+                            }
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      'Freed ${FormatUtils.formatBytes(totalBytes)} safely (cloud copies intact).'),
+                                ),
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.obsidianPill,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          child: const Text('Free All'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (backedUp.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: Text(
+                            'Back up photos or videos to Telegram first, then free up local space here.'),
+                      ),
+                    )
+                  else
+                    ...backedUp.map(
+                      (f) => Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceCard,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: ListTile(
+                          leading: const Icon(Icons.cloud_done_rounded,
+                              color: AppTheme.success),
+                          title: Text(
+                            f.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                              '${f.folderName} • ${FormatUtils.formatBytes(f.sizeBytes)}'),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                color: AppTheme.danger),
+                            onPressed: () => ref
+                                .read(filesProvider.notifier)
+                                .moveToRecycleBin(f.id),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );

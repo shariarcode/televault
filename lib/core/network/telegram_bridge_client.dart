@@ -288,6 +288,7 @@ class TelegramBridgeClient {
     }
 
     final baseUrl = await _resolveBaseUrl();
+    final targetChat = await _secureStorage.getTargetChat();
     final uri = Uri.parse('$baseUrl/api/v1/files/upload');
 
     onProgress(0.20);
@@ -310,7 +311,7 @@ class TelegramBridgeClient {
             'fileName': fileName,
             'folderName': folderName,
             'sha256': sha256Hash,
-            'targetChat': 'me',
+            'targetChat': targetChat,
             if (caption != null && caption.trim().isNotEmpty)
               'caption': caption.trim(),
             if (base64Payload != null) 'fileBase64': base64Payload,
@@ -325,6 +326,80 @@ class TelegramBridgeClient {
       return (data['messageId']?.toString()) ?? 'tg_msg_uploaded';
     }
     throw Exception('Bridge upload failed (HTTP ${response.statusCode}): ${response.body}');
+  }
+
+  /// Lists backed-up files stored in the user's Telegram Saved Messages or custom channel.
+  Future<List<Map<String, dynamic>>> listCloudBackups() async {
+    final isDemo = await _secureStorage.getDemoMode();
+    if (isDemo) {
+      return [
+        {
+          'messageId': 1001,
+          'fileName': 'CoxsBazar_Sunset_4K_60fps.mp4',
+          'sizeBytes': 358612992,
+          'caption': '#family TeleVault Cloud Backup',
+          'date': DateTime.now().toIso8601String(),
+        },
+        {
+          'messageId': 1002,
+          'fileName': 'Q4_Cloud_Architecture_Spec.pdf',
+          'sizeBytes': 5242880,
+          'caption': '#work TeleVault Cloud Backup',
+          'date': DateTime.now().toIso8601String(),
+        },
+      ];
+    }
+
+    final sessionToken = await _secureStorage.getSessionToken();
+    if (sessionToken == null || sessionToken.isEmpty) {
+      throw Exception('Please connect your Telegram account first.');
+    }
+
+    final baseUrl = await _resolveBaseUrl();
+    final targetChat = Uri.encodeComponent(await _secureStorage.getTargetChat());
+    final response = await _httpClient
+        .get(
+          Uri.parse('$baseUrl/api/v1/files/list?targetChat=$targetChat'),
+          headers: {'Authorization': 'Bearer $sessionToken'},
+        )
+        .timeout(const Duration(seconds: 25));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final rawList = (data['files'] as List<dynamic?) ?? [];
+      return rawList.cast<Map<String, dynamic>>();
+    }
+    throw Exception('Failed to list Telegram Cloud files (${response.statusCode})');
+  }
+
+  /// Downloads a backed-up file from Telegram Cloud by message ID and returns its raw bytes.
+  Future<List<int>> downloadCloudBackup(int messageId) async {
+    final isDemo = await _secureStorage.getDemoMode();
+    if (isDemo) {
+      return utf8.encode('TeleVault Restored Cloud File (Message #$messageId)');
+    }
+
+    final sessionToken = await _secureStorage.getSessionToken();
+    if (sessionToken == null || sessionToken.isEmpty) {
+      throw Exception('Please connect your Telegram account first.');
+    }
+
+    final baseUrl = await _resolveBaseUrl();
+    final targetChat = Uri.encodeComponent(await _secureStorage.getTargetChat());
+    final response = await _httpClient
+        .get(
+          Uri.parse(
+              '$baseUrl/api/v1/files/download?messageId=$messageId&targetChat=$targetChat'),
+          headers: {'Authorization': 'Bearer $sessionToken'},
+        )
+        .timeout(const Duration(minutes: 5));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final b64 = data['fileBase64'] as String? ?? '';
+      return base64Decode(b64);
+    }
+    throw Exception('Download failed (${response.statusCode})');
   }
 
   /// Safely terminates the remote session and clears local hardware-backed storage.

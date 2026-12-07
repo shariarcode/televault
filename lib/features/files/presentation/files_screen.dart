@@ -5,6 +5,8 @@ import '../../../core/models/vault_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../smart/presentation/media_preview_screen.dart';
+import '../../smart/presentation/media_thumbnail.dart';
 import '../../telegram_cloud/presentation/upload_caption_sheet.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 import '../providers/files_provider.dart';
@@ -112,14 +114,18 @@ class FilesScreen extends ConsumerWidget {
                             .where((f) =>
                                 filesState.selectedFileIds.contains(f.id))
                             .toList();
-                        final caption = await showUploadCaptionSheet(
+                        final result = await showUploadCaptionSheet(
                           context,
                           files: selectedFiles,
                         );
-                        if (caption == null) return;
+                        if (result == null) return;
                         final count = await ref
                             .read(cloudSyncProvider.notifier)
-                            .enqueueFiles(selectedFiles, caption: caption);
+                            .enqueueFiles(
+                              selectedFiles,
+                              caption: result.caption,
+                              vaultPassphrase: result.vaultPassphrase,
+                            );
                         notifier.clearSelection();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -482,17 +488,28 @@ class FilesScreen extends ConsumerWidget {
           child: ListTile(
             onTap: () => notifier.toggleSelectFile(file.id),
             onLongPress: () => notifier.toggleSelectFile(file.id),
-            leading: Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: AppTheme.folderTileBg,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                isSelected ? Icons.check_circle_rounded : file.category.icon,
-                color: AppTheme.folderBlue,
-              ),
+            leading: GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => MediaPreviewScreen(file: file),
+                  ),
+                );
+              },
+              child: isSelected
+                  ? Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: AppTheme.folderTileBg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppTheme.folderBlue,
+                      ),
+                    )
+                  : MediaThumbnail(file: file, size: 46),
             ),
             title: Text(
               file.name,
@@ -510,14 +527,16 @@ class FilesScreen extends ConsumerWidget {
             trailing: PopupMenuButton<String>(
               onSelected: (action) async {
                 if (action == 'upload') {
-                  final caption = await showUploadCaptionSheet(
+                  final result = await showUploadCaptionSheet(
                     context,
                     files: [file],
                   );
-                  if (caption == null) return;
-                  await ref
-                      .read(cloudSyncProvider.notifier)
-                      .enqueueFiles([file], caption: caption);
+                  if (result == null) return;
+                  await ref.read(cloudSyncProvider.notifier).enqueueFiles(
+                        [file],
+                        caption: result.caption,
+                        vaultPassphrase: result.vaultPassphrase,
+                      );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(

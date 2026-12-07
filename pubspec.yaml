@@ -53,8 +53,16 @@ dependencies:
   # Security & Power-Aware Sync:
   # - local_auth: Native Biometric (Fingerprint / Face ID) & device authentication for App Lock
   # - battery_plus: Battery level & charging state detection for power-aware Telegram sync rules
+  # - encrypt: Client-side AES-256 encryption for Private Encrypted Vault (.tvault) before Telegram upload
   local_auth: ^2.3.0
   battery_plus: ^6.1.0
+  encrypt: ^5.0.3
+
+  # Document Scanner & PDF Generation:
+  # - image_picker: Capture receipts/documents with device camera or gallery
+  # - pdf: Generate multi-page PDF files from scanned document pages
+  image_picker: ^1.1.2
+  pdf: ^3.11.1
 
 dev_dependencies:
   flutter_test:

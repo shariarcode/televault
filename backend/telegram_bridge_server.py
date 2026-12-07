@@ -316,12 +316,17 @@ class MultiUserTeleVaultBridge:
         folder_name: str,
         sha256_hash: str,
         user_caption: str | None = None,
+        target_chat: str = "me",
         file_bytes: bytes | None = None,
         file_path: str | None = None,
     ) -> dict:
         _, record = self._resolve_user_record(bearer_token)
         if not record or not record.get("sessionString"):
             raise PermissionError("Not logged in. Please connect your Telegram account with your phone number & OTP first.")
+
+        destination = (target_chat or "me").strip()
+        if destination.lstrip("-").isdigit():
+            destination = int(destination)
 
         client = TelegramClient(
             StringSession(record["sessionString"]),
@@ -346,7 +351,7 @@ class MultiUserTeleVaultBridge:
             )
 
             if file_path and os.path.exists(file_path):
-                msg = await client.send_file("me", file_path, caption=caption, force_document=True)
+                msg = await client.send_file(destination, file_path, caption=caption, force_document=True)
             else:
                 payload = (
                     file_bytes
@@ -359,7 +364,7 @@ class MultiUserTeleVaultBridge:
                 temp_file = temp_dir / f"{secrets.token_hex(4)}_{safe_name}"
                 temp_file.write_bytes(payload)
                 try:
-                    msg = await client.send_file("me", str(temp_file), caption=caption, force_document=True)
+                    msg = await client.send_file(destination, str(temp_file), caption=caption, force_document=True)
                 finally:
                     try:
                         temp_file.unlink(missing_ok=True)
@@ -369,8 +374,77 @@ class MultiUserTeleVaultBridge:
             return {
                 "success": True,
                 "messageId": msg.id,
-                "chat": f"Saved Messages ({record.get('phoneNumber')})",
+                "chat": f"{target_chat} ({record.get('phoneNumber')})",
                 "fileName": file_name,
+            }
+        finally:
+            await client.disconnect()
+
+    async def list_cloud_files(self, bearer_token: str | None, target_chat: str = "me", limit: int = 40) -> dict:
+        _, record = self._resolve_user_record(bearer_token)
+        if not record or not record.get("sessionString"):
+            raise PermissionError("Not logged in. Please connect your Telegram account first.")
+
+        destination = (target_chat or "me").strip()
+        if destination.lstrip("-").isdigit():
+            destination = int(destination)
+
+        client = TelegramClient(
+            StringSession(record["sessionString"]),
+            self.api_id,
+            self.api_hash,
+            device_model="TeleVault Android APK",
+            system_version="Android 14",
+            app_version="1.0.0",
+        )
+        await client.connect()
+        try:
+            items = []
+            async for msg in client.iter_messages(destination, limit=limit):
+                if not msg.file:
+                    continue
+                fname = msg.file.name or f"telegram_file_{msg.id}{msg.file.ext or ''}"
+                items.append({
+                    "messageId": msg.id,
+                    "fileName": fname,
+                    "sizeBytes": msg.file.size or 0,
+                    "caption": (msg.message or "")[:180],
+                    "date": msg.date.isoformat() if msg.date else None,
+                })
+            return {"success": True, "files": items}
+        finally:
+            await client.disconnect()
+
+    async def download_cloud_file(self, bearer_token: str | None, message_id: int, target_chat: str = "me") -> dict:
+        _, record = self._resolve_user_record(bearer_token)
+        if not record or not record.get("sessionString"):
+            raise PermissionError("Not logged in. Please connect your Telegram account first.")
+
+        destination = (target_chat or "me").strip()
+        if destination.lstrip("-").isdigit():
+            destination = int(destination)
+
+        client = TelegramClient(
+            StringSession(record["sessionString"]),
+            self.api_id,
+            self.api_hash,
+            device_model="TeleVault Android APK",
+            system_version="Android 14",
+            app_version="1.0.0",
+        )
+        await client.connect()
+        try:
+            msg = await client.get_messages(destination, ids=message_id)
+            if not msg or not msg.file:
+                raise FileNotFoundError(f"File message #{message_id} not found in {target_chat}.")
+            raw_bytes = await client.download_media(msg, file=bytes)
+            fname = msg.file.name or f"restored_{message_id}{msg.file.ext or '.bin'}"
+            return {
+                "success": True,
+                "messageId": message_id,
+                "fileName": fname,
+                "sizeBytes": len(raw_bytes),
+                "fileBase64": base64.b64encode(raw_bytes).decode("ascii"),
             }
         finally:
             await client.disconnect()
@@ -438,7 +512,7 @@ async def handle_http_request(reader: asyncio.StreamReader, writer: asyncio.Stre
             return
 
         if path.startswith("/api/v1/"):
-            await route_api_request(writer, method, path, headers, body_bytes)
+            await route_api_request(writer, method, path, parsed_url.query, headers, body_bytes)
             return
 
         if path == "/" or path == "":
@@ -497,8 +571,10 @@ async def send_json_response(writer: asyncio.StreamWriter, status_code: int, pay
     await writer.drain()
 
 
-async def route_api_request(writer, method: str, path: str, headers: dict, body_bytes: bytes):
+async def route_api_request(writer, method: str, path: str, query_str: str, headers: dict, body_bytes: bytes):
     try:
+        from urllib.parse import parse_qs
+        qs = parse_qs(query_str or "")
         payload = {}
         content_type = headers.get("content-type", "")
         bearer_token = extract_bearer_token(headers)
@@ -562,6 +638,7 @@ async def route_api_request(writer, method: str, path: str, headers: dict, body_
             folder_name = payload.get("folderName", "DCIM")
             sha256_hash = payload.get("sha256", "sha256_verified")
             user_caption = payload.get("caption")
+            target_chat = payload.get("targetChat", "me")
             file_path = payload.get("filePath")
             b64_data = payload.get("fileBase64")
             raw_bytes = base64.b64decode(b64_data) if b64_data else None
@@ -572,8 +649,26 @@ async def route_api_request(writer, method: str, path: str, headers: dict, body_
                 folder_name=folder_name,
                 sha256_hash=sha256_hash,
                 user_caption=user_caption,
+                target_chat=target_chat,
                 file_bytes=raw_bytes,
                 file_path=file_path,
+            )
+            await send_json_response(writer, 200, res)
+            return
+
+        if path == "/api/v1/files/list" and method == "GET":
+            target_chat = qs.get("targetChat", ["me"])[0]
+            res = await bridge.list_cloud_files(bearer_token=bearer_token, target_chat=target_chat)
+            await send_json_response(writer, 200, res)
+            return
+
+        if path == "/api/v1/files/download" and method == "GET":
+            msg_id_raw = qs.get("messageId", ["0"])[0]
+            target_chat = qs.get("targetChat", ["me"])[0]
+            res = await bridge.download_cloud_file(
+                bearer_token=bearer_token,
+                message_id=int(msg_id_raw),
+                target_chat=target_chat,
             )
             await send_json_response(writer, 200, res)
             return

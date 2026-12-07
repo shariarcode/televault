@@ -142,15 +142,17 @@ class OnThisDayCard extends ConsumerWidget {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () async {
-                    final caption = await showUploadCaptionSheet(
+                    final result = await showUploadCaptionSheet(
                       context,
                       files: [featured],
                       suggestedTag: '#memory${featured.modifiedAt.year}',
                     );
-                    if (caption == null) return; // cancelled
-                    await ref
-                        .read(cloudSyncProvider.notifier)
-                        .enqueueFiles([featured], caption: caption);
+                    if (result == null) return; // cancelled
+                    await ref.read(cloudSyncProvider.notifier).enqueueFiles(
+                          [featured],
+                          caption: result.caption,
+                          vaultPassphrase: result.vaultPassphrase,
+                        );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -225,15 +227,17 @@ class OnThisDayCard extends ConsumerWidget {
                   ),
                   ElevatedButton.icon(
                     onPressed: () async {
-                      final caption = await showUploadCaptionSheet(
+                      final result = await showUploadCaptionSheet(
                         context,
                         files: memories,
                         suggestedTag: '#OnThisDay',
                       );
-                      if (caption == null) return;
-                      await ref
-                          .read(cloudSyncProvider.notifier)
-                          .enqueueFiles(memories, caption: caption);
+                      if (result == null) return;
+                      await ref.read(cloudSyncProvider.notifier).enqueueFiles(
+                            memories,
+                            caption: result.caption,
+                            vaultPassphrase: result.vaultPassphrase,
+                          );
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     },
                     style: ElevatedButton.styleFrom(
@@ -281,15 +285,19 @@ class OnThisDayCard extends ConsumerWidget {
                               : AppTheme.telegramBlue,
                         ),
                         onPressed: () async {
-                          final caption = await showUploadCaptionSheet(
+                          final result = await showUploadCaptionSheet(
                             context,
                             files: [item],
                             suggestedTag: '#memory${item.modifiedAt.year}',
                           );
-                          if (caption == null) return;
+                          if (result == null) return;
                           await ref
                               .read(cloudSyncProvider.notifier)
-                              .enqueueFiles([item], caption: caption);
+                              .enqueueFiles(
+                                [item],
+                                caption: result.caption,
+                                vaultPassphrase: result.vaultPassphrase,
+                              );
                         },
                       ),
                     ),

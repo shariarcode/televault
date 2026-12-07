@@ -5,6 +5,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../files/providers/files_provider.dart';
+import '../../smart/presentation/media_preview_screen.dart';
+import '../../smart/presentation/media_thumbnail.dart';
 import '../../telegram_cloud/presentation/upload_caption_sheet.dart';
 import '../../telegram_cloud/providers/cloud_sync_provider.dart';
 
@@ -253,19 +255,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: ListTile(
-                                    leading: Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.folderTileBg,
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                      child: Icon(
-                                        file.category.icon,
-                                        color: AppTheme.folderBlue,
-                                        size: 20,
-                                      ),
-                                    ),
+                                    onTap: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              MediaPreviewScreen(file: file),
+                                        ),
+                                      );
+                                    },
+                                    leading: MediaThumbnail(file: file, size: 44),
                                     title: Text(
                                       file.name,
                                       maxLines: 1,
@@ -290,16 +288,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                             : AppTheme.telegramBlue,
                                       ),
                                       onPressed: () async {
-                                        final caption =
+                                        final result =
                                             await showUploadCaptionSheet(
                                           context,
                                           files: [file],
                                         );
-                                        if (caption == null) return;
+                                        if (result == null) return;
                                         await ref
                                             .read(cloudSyncProvider.notifier)
-                                            .enqueueFiles([file],
-                                                caption: caption);
+                                            .enqueueFiles(
+                                              [file],
+                                              caption: result.caption,
+                                              vaultPassphrase:
+                                                  result.vaultPassphrase,
+                                            );
                                         if (context.mounted) {
                                           ScaffoldMessenger.of(context)
                                               .showSnackBar(

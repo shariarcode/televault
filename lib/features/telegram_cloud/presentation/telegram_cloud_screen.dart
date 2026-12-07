@@ -7,6 +7,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../../auth_otp/presentation/telegram_auth_sheet.dart';
 import '../../auth_otp/providers/auth_provider.dart';
 import '../providers/cloud_sync_provider.dart';
+import 'cloud_restore_sheet.dart';
 
 /// Center Bottom Navigation Tab: Telegram Cloud Screen.
 ///
@@ -590,7 +591,7 @@ class _ConnectedCloudHub extends ConsumerWidget {
                     }).toList(),
                   ),
                 ),
-              const Divider(height: 1),
+                const Divider(height: 1),
               SwitchListTile(
                 title: const Text(
                   'Sync only while charging',
@@ -603,6 +604,36 @@ class _ConnectedCloudHub extends ConsumerWidget {
                 value: syncState.syncOnlyWhileCharging,
                 activeColor: AppTheme.obsidianPill,
                 onChanged: notifier.toggleSyncOnlyWhileCharging,
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: const Text(
+                  'Backup Destination',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  syncState.targetChat == 'me'
+                      ? 'Saved Messages (me) • Tap to use a Private Channel'
+                      : 'Channel / Chat: ${syncState.targetChat}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.edit_outlined, size: 18),
+                onTap: () =>
+                    _showTargetChatDialog(context, ref, syncState.targetChat),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: const Text(
+                  'Cloud Restore (Download from Telegram)',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Browse & restore backed-up files back to your phone',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.download_rounded,
+                    size: 20, color: AppTheme.telegramBlue),
+                onTap: () => showCloudRestoreSheet(context, ref),
               ),
             ],
           ),
@@ -806,6 +837,55 @@ class _ConnectedCloudHub extends ConsumerWidget {
       case UploadTaskStatus.skippedDuplicate:
         return AppTheme.dotVideos;
     }
+  }
+
+  Future<void> _showTargetChatDialog(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final ctrl = TextEditingController(text: current);
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Telegram Backup Destination'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter "me" for Saved Messages, or a private Channel username (@mychannel) / numeric chat ID (-100...).',
+              style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              decoration: InputDecoration(
+                labelText: 'Destination Chat',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await ref
+                  .read(cloudSyncProvider.notifier)
+                  .setTargetChat(ctrl.text);
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

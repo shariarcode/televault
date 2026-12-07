@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/local_database.dart';
 import '../../../core/models/vault_models.dart';
 import '../../../core/network/telegram_bridge_client.dart';
+import '../../../core/security/vault_crypto_service.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../auth_otp/providers/auth_provider.dart';
 import '../../files/providers/files_provider.dart';
@@ -16,6 +17,7 @@ class CloudSyncState {
   final bool pauseBelowBattery;
   final int minBatteryPercent;
   final bool syncOnlyWhileCharging;
+  final String targetChat;
   final List<String> selectedAlbums;
   final List<UploadQueueItem> queue;
   final bool isUploading;
@@ -29,6 +31,7 @@ class CloudSyncState {
     this.pauseBelowBattery = true,
     this.minBatteryPercent = 20,
     this.syncOnlyWhileCharging = false,
+    this.targetChat = 'me',
     this.selectedAlbums = const ['DCIM', 'Pictures', 'Documents'],
     this.queue = const [],
     this.isUploading = false,
@@ -67,6 +70,7 @@ class CloudSyncState {
     bool? pauseBelowBattery,
     int? minBatteryPercent,
     bool? syncOnlyWhileCharging,
+    String? targetChat,
     List<String>? selectedAlbums,
     List<UploadQueueItem>? queue,
     bool? isUploading,
@@ -81,6 +85,7 @@ class CloudSyncState {
       minBatteryPercent: minBatteryPercent ?? this.minBatteryPercent,
       syncOnlyWhileCharging:
           syncOnlyWhileCharging ?? this.syncOnlyWhileCharging,
+      targetChat: targetChat ?? this.targetChat,
       selectedAlbums: selectedAlbums ?? this.selectedAlbums,
       queue: queue ?? this.queue,
       isUploading: isUploading ?? this.isUploading,
@@ -111,6 +116,7 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
   Future<void> _initialize() async {
     final settings = await _storage.loadAutoBackupSettings();
     final powerRules = await _storage.loadSyncPowerRules();
+    final targetChat = await _storage.getTargetChat();
     final savedQueue = await LocalDatabase.instance.getUploadQueue();
     state = state.copyWith(
       autoBackupEnabled: settings['autoBackup'] as bool,
@@ -119,8 +125,20 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
       pauseBelowBattery: powerRules['pauseBelowBattery'] as bool,
       minBatteryPercent: powerRules['minBatteryPercent'] as int,
       syncOnlyWhileCharging: powerRules['syncOnlyWhileCharging'] as bool,
+      targetChat: targetChat,
       selectedAlbums: settings['selectedAlbums'] as List<String>,
       queue: savedQueue,
+    );
+  }
+
+  Future<void> setTargetChat(String chat) async {
+    final clean = chat.trim().isEmpty ? 'me' : chat.trim();
+    await _storage.setTargetChat(clean);
+    state = state.copyWith(
+      targetChat: clean,
+      lastSyncMessage: clean == 'me'
+          ? 'Backup destination set to Saved Messages (me).'
+          : 'Backup destination set to $clean.',
     );
   }
 
@@ -182,18 +200,46 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
     await _persistSettings();
   }
 
-  /// Enqueues a list of files for upload to Telegram Cloud with SHA-256 duplicate prevention
-  /// and an optional quick caption/note.
-  Future<int> enqueueFiles(List<VaultFileItem> files, {String? caption}) async {
+  /// Enqueues a list of files for upload to Telegram Cloud with SHA-256 duplicate prevention,
+  /// optional quick caption/note, and optional client-side AES-256 encryption.
+  Future<int> enqueueFiles(
+    List<VaultFileItem> files, {
+    String? caption,
+    String? vaultPassphrase,
+  }) async {
     int addedCount = 0;
 
     for (final file in files) {
-      final hash = file.sha256Hash ??
-          await TelegramBridgeClient.computeFileSha256(
-            filePath: file.path,
-            fileName: file.name,
-            sizeBytes: file.sizeBytes,
-          );
+      var uploadPath = file.path;
+      var uploadName = file.name;
+      var uploadSize = file.sizeBytes;
+      var finalCaption = caption;
+
+      if (vaultPassphrase != null && vaultPassphrase.isNotEmpty) {
+        final encryptedFile = await VaultCryptoService.encryptFileToVault(
+          sourcePath: file.path,
+          fileName: file.name,
+          passphrase: vaultPassphrase,
+        );
+        uploadPath = encryptedFile.path;
+        uploadName = '${file.name}${VaultCryptoService.encryptedExtension}';
+        uploadSize = await encryptedFile.length();
+        finalCaption =
+            '🔒 [AES-256 Encrypted] ${caption ?? ""}'.trim();
+      }
+
+      final hash = (vaultPassphrase != null && vaultPassphrase.isNotEmpty)
+          ? await TelegramBridgeClient.computeFileSha256(
+              filePath: uploadPath,
+              fileName: uploadName,
+              sizeBytes: uploadSize,
+            )
+          : (file.sha256Hash ??
+              await TelegramBridgeClient.computeFileSha256(
+                filePath: uploadPath,
+                fileName: uploadName,
+                sizeBytes: uploadSize,
+              ));
 
       // Check if already in active queue
       final alreadyQueued = state.queue.any((q) =>
@@ -206,14 +252,14 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
       if (state.skipDuplicates) {
         final alreadyBackedUp =
             await LocalDatabase.instance.isHashAlreadyBackedUp(hash);
-        if (alreadyBackedUp || file.isBackedUp) {
+        if (alreadyBackedUp || (file.isBackedUp && vaultPassphrase == null)) {
           final skippedTask = UploadQueueItem(
             id: _uuid.v4(),
             fileId: file.id,
-            fileName: file.name,
-            filePath: file.path,
+            fileName: uploadName,
+            filePath: uploadPath,
             folderName: file.folderName,
-            sizeBytes: file.sizeBytes,
+            sizeBytes: uploadSize,
             sha256Hash: hash,
             status: UploadTaskStatus.skippedDuplicate,
             progress: 1.0,
@@ -227,15 +273,15 @@ class CloudSyncNotifier extends StateNotifier<CloudSyncState> {
       final task = UploadQueueItem(
         id: _uuid.v4(),
         fileId: file.id,
-        fileName: file.name,
-        filePath: file.path,
+        fileName: uploadName,
+        filePath: uploadPath,
         folderName: file.folderName,
-        sizeBytes: file.sizeBytes,
+        sizeBytes: uploadSize,
         sha256Hash: hash,
         status: UploadTaskStatus.pending,
         progress: 0.0,
-        caption: (caption != null && caption.trim().isNotEmpty)
-            ? caption.trim()
+        caption: (finalCaption != null && finalCaption.trim().isNotEmpty)
+            ? finalCaption.trim()
             : null,
         updatedAt: DateTime.now(),
       );

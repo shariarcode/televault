@@ -28,6 +28,8 @@ gi<?xml version="1.0" encoding="UTF-8"?>
 	<string>TeleVault needs permission to save restored or extracted files to your library.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>TeleVault uses Face ID to unlock your protected files and Telegram Cloud.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>TeleVault uses the camera to scan documents and receipts into PDF files.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
