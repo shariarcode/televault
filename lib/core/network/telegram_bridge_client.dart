@@ -366,7 +366,7 @@ class TelegramBridgeClient {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final rawList = (data['files'] as List<dynamic?) ?? [];
+      final rawList = (data['files'] as List<dynamic>?) ?? [];
       return rawList.cast<Map<String, dynamic>>();
     }
     throw Exception('Failed to list Telegram Cloud files (${response.statusCode})');
